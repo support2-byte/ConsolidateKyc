@@ -140,7 +140,7 @@ export default function KycSubmissionPage() {
     resetCanvas();
     window.addEventListener("resize", resetCanvas);
     return () => window.removeEventListener("resize", resetCanvas);
-  }, []);
+  }, [customerLoading, customerError, alreadySubmitted]);
 
   useEffect(() => {
     if (!zohoId) return;
