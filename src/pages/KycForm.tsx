@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -386,13 +385,25 @@ export default function KycSubmissionPage() {
     return res.json();
   }
 
+  const hasIdNumber = Boolean(
+    form.emiratesId.trim() ||
+    form.passportNumber.trim() ||
+    form.tradeLicenseNumber.trim(),
+  );
+  const hasDocument = Boolean(passportDoc || emiratesDoc);
+  const isFormValid = hasIdNumber && hasDocument && hasSignature;
+
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
 
-    if (!form.emiratesId || !form.passportNumber) {
-      toast.error("Please fill in all the required fields.");
+    if (!hasIdNumber) {
+      toast.error("Enter an Emirates ID, passport or trade license number.");
+      return;
+    }
+    if (!hasDocument) {
+      toast.error("Upload a passport or Emirates ID copy.");
       return;
     }
     if (!hasSignature) {
@@ -439,10 +450,6 @@ export default function KycSubmissionPage() {
       setSubmitting(false);
     }
   };
-
-  const isFormValid = useMemo<boolean>(() => {
-    return Boolean(form.emiratesId && form.passportNumber && hasSignature);
-  }, [form.emiratesId, form.passportNumber, hasSignature]);
 
   const SectionHeader = ({
     title,
@@ -837,7 +844,7 @@ export default function KycSubmissionPage() {
               >
                 <SectionHeader
                   title="Identification & Registration"
-                  subtitle="Government and trade ID details"
+                  subtitle="Enter at least one of the following"
                 />
                 <Grid container spacing={2.5}>
                   {[
@@ -860,7 +867,6 @@ export default function KycSubmissionPage() {
                     <Grid key={field.name} size={{ xs: 12, md: field.md }}>
                       <TextField
                         fullWidth
-                        required
                         label={field.label}
                         name={field.name}
                         value={form[field.name as keyof FormState]}
@@ -894,7 +900,7 @@ export default function KycSubmissionPage() {
               >
                 <SectionHeader
                   title="Document Uploads"
-                  subtitle="Clear, colored scans or photos (PDF, JPG, PNG) — drag & drop supported"
+                  subtitle="Upload at least one: Passport or Emirates ID (PDF, JPG, PNG)"
                 />
                 <Grid container spacing={3}>
                   <Grid size={{ xs: 12, md: 6 }}>
