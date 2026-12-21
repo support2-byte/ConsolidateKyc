@@ -1,7 +1,5 @@
 import { Routes, Route, BrowserRouter } from "react-router-dom";
-import KycRGSL from "./pages/KycForm";
-import KycMF from "./pages/KycFormMf";
-import KycCAS from "./pages/KycFormCas";
+import KycForm from "./pages/KycForm";
 import BookingConfirmationForm from "./pages/BookingConfirmationForm";
 import Unauthorized from "./pages/Unauthorized";
 import InvoicePaymentForm from "./pages/InvoicePaymentForm";
@@ -16,9 +14,18 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="rgsl/:zohoId/:formId" element={<KycRGSL />} />
-        <Route path="messiah-freight/:zohoId/:formId" element={<KycMF />} />
-        <Route path="cas/:zohoId/:formId" element={<KycCAS />} />
+        <Route
+          path="rgsl/:zohoId/:formId"
+          element={<KycForm brandKey="rgsl" />}
+        />
+        <Route
+          path="messiah-freight/:zohoId/:formId"
+          element={<KycForm brandKey="mf" />}
+        />
+        <Route
+          path="cas/:zohoId/:formId"
+          element={<KycForm brandKey="cas" />}
+        />
         <Route
           path="booking-confirmation/:formId/:type"
           element={<BookingConfirmationForm />}

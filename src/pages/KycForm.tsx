@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -34,6 +33,11 @@ import {
   PictureAsPdf as PdfIcon,
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
+import {
+  KYC_BRANDS,
+  buildKycColors,
+  type KycBrandKey,
+} from "../constants/kycBrands";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -44,22 +48,6 @@ const ACCEPTED_TYPES = [
   "image/jpg",
   "image/png",
 ];
-
-const TEAL = "#1a7a6e";
-const ORANGE = "#e07b2a";
-
-const colors = {
-  primary: TEAL,
-  accent: TEAL,
-  cta: ORANGE,
-  bg: "#f1f5f9",
-  cardBg: "#ffffff",
-  textMain: "#1e293b",
-  textMuted: "#64748b",
-  border: "#e2e8f0",
-  success: "#16a34a",
-  danger: "#dc2626",
-};
 
 interface FormState {
   customerName: string;
@@ -94,7 +82,13 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export default function KycSubmissionPage() {
+export default function KycSubmissionPage({
+  brandKey,
+}: {
+  brandKey: KycBrandKey;
+}) {
+  const brand = KYC_BRANDS[brandKey];
+  const colors = buildKycColors(brand);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const { zohoId, formId } = useParams<{ zohoId: string; formId: string }>();
@@ -118,18 +112,14 @@ export default function KycSubmissionPage() {
   const resetCanvas = (): void => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     const width = rect.width || 620;
     const height = rect.height || 200;
-
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-
     const context = canvas.getContext("2d");
     if (!context) return;
-
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.lineWidth = 2;
     context.lineCap = "round";
@@ -137,7 +127,6 @@ export default function KycSubmissionPage() {
     context.strokeStyle = colors.primary;
     context.fillStyle = colors.cardBg;
     context.fillRect(0, 0, width, height);
-
     setHasSignature(false);
   };
 
@@ -149,13 +138,12 @@ export default function KycSubmissionPage() {
 
   useEffect(() => {
     if (!zohoId) return;
-
     const fetchCustomer = async () => {
       setCustomerLoading(true);
       setCustomerError(null);
       try {
         const res = await fetch(
-          `${API_URL}/internal/customer/${zohoId}?formId=${formId}&company=MF`,
+          `${API_URL}/internal/customer/${zohoId}?formId=${formId}&company=${brand.code}`,
         );
         if (res.status === 403) {
           navigate("/unauthorized");
@@ -189,7 +177,6 @@ export default function KycSubmissionPage() {
         setCustomerLoading(false);
       }
     };
-
     fetchCustomer();
   }, [zohoId]);
 
@@ -201,12 +188,10 @@ export default function KycSubmissionPage() {
   };
 
   const validateFile = (file: File): string | null => {
-    if (!ACCEPTED_TYPES.includes(file.type)) {
+    if (!ACCEPTED_TYPES.includes(file.type))
       return "Only PDF, JPG, or PNG files are accepted.";
-    }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+    if (file.size > MAX_FILE_SIZE_BYTES)
       return "File exceeds the 5MB size limit.";
-    }
     return null;
   };
 
@@ -296,27 +281,22 @@ export default function KycSubmissionPage() {
   };
 
   const stopDrawing = (): void => setIsDrawing(false);
-
   const clearSignature = (): void => resetCanvas();
 
   const applyTypedSignature = async (): Promise<void> => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!context || !canvas) return;
-
     const value = form.customerName.trim();
     if (!value) {
       toast.warning("Please enter your name in the Customer Name field first.");
       return;
     }
-
     await document.fonts.load("64px 'Dancing Script'");
     await document.fonts.ready;
-
     const rect = canvas.getBoundingClientRect();
     const width = rect.width || 620;
     const height = rect.height || 200;
-
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.setTransform(
       window.devicePixelRatio || 1,
@@ -328,20 +308,16 @@ export default function KycSubmissionPage() {
     );
     context.fillStyle = colors.cardBg;
     context.fillRect(0, 0, width, height);
-
     context.fillStyle = colors.primary;
     context.textAlign = "center";
     context.textBaseline = "middle";
-
     let fontSize = 72;
     while (fontSize > 24) {
       context.font = `700 ${fontSize}px 'Dancing Script', cursive`;
       if (context.measureText(value).width <= width * 0.8) break;
       fontSize -= 2;
     }
-
     context.fillText(value, width / 2, height / 2);
-
     setHasSignature(true);
     toast.success("Signature applied successfully.");
   };
@@ -357,7 +333,7 @@ export default function KycSubmissionPage() {
     const body = new FormData();
     body.append("customerRef", zohoId);
     body.append("formId", formId);
-    body.append("company", "RGSL");
+    body.append("company", brand.code);
     body.append("name", form.customerName);
     body.append("email", form.emailAddress);
     body.append("phone", form.phoneNumber);
@@ -370,38 +346,44 @@ export default function KycSubmissionPage() {
       body.append("passport", passportDoc.file, passportDoc.name);
     if (emiratesDoc)
       body.append("emiratesId", emiratesDoc.file, emiratesDoc.name);
-
     const res = await fetch(`${API_URL}/internal/submit-kyc`, {
       method: "POST",
       body,
     });
-
     if (!res.ok) {
       const err = await res
         .json()
         .catch(() => ({ message: "Submission failed." }));
       throw new Error(err.message || "Submission failed.");
     }
-
     return res.json();
   }
+
+  const hasIdNumber = Boolean(
+    form.emiratesId.trim() ||
+    form.passportNumber.trim() ||
+    form.tradeLicenseNumber.trim(),
+  );
+  const hasDocument = Boolean(passportDoc || emiratesDoc);
+  const isFormValid = hasIdNumber && hasDocument && hasSignature;
 
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
-
-    if (!form.emiratesId || !form.passportNumber) {
-      toast.error("Please fill in all the required fields.");
+    if (!hasIdNumber) {
+      toast.error("Enter an Emirates ID, passport or trade license number.");
+      return;
+    }
+    if (!hasDocument) {
+      toast.error("Upload a passport or Emirates ID copy.");
       return;
     }
     if (!hasSignature) {
       toast.error("Please provide your signature before submitting.");
       return;
     }
-
     setSubmitting(true);
-
     try {
       const signatureBlob: Blob | null = await new Promise((resolve) =>
         canvasRef.current?.toBlob((blob) => resolve(blob), "image/png"),
@@ -414,7 +396,6 @@ export default function KycSubmissionPage() {
       const signatureFile = new File([signatureBlob], "signature.png", {
         type: "image/png",
       });
-
       await submitKycForm(
         form,
         passportDoc,
@@ -440,10 +421,6 @@ export default function KycSubmissionPage() {
     }
   };
 
-  const isFormValid = useMemo<boolean>(() => {
-    return Boolean(form.emiratesId && form.passportNumber && hasSignature);
-  }, [form.emiratesId, form.passportNumber, hasSignature]);
-
   const SectionHeader = ({
     title,
     subtitle,
@@ -456,7 +433,7 @@ export default function KycSubmissionPage() {
         sx={{
           width: 4,
           height: 28,
-          bgcolor: colors.accent,
+          bgcolor: colors.bar,
           borderRadius: 1,
           mr: 2,
         }}
@@ -487,7 +464,6 @@ export default function KycSubmissionPage() {
   }) => {
     const isDragActive = dragTarget === type;
     const fileInputRef = useRef<HTMLInputElement | null>(null);
-
     const handleZoneClick = (): void => {
       fileInputRef.current?.click();
     };
@@ -576,22 +552,19 @@ export default function KycSubmissionPage() {
           alignItems: "center",
           justifyContent: "center",
           height: 180,
-          border: `2px dashed ${isDragActive ? colors.accent : colors.border}`,
+          border: `2px dashed ${isDragActive ? colors.primary : colors.border}`,
           borderRadius: 2,
-          bgcolor: isDragActive ? "#eff6ff" : "#f8fafc",
+          bgcolor: isDragActive ? colors.tint : "#f8fafc",
           cursor: "pointer",
           transition: "all 0.15s ease",
           transform: isDragActive ? "scale(1.01)" : "scale(1)",
-          "&:hover": {
-            borderColor: colors.accent,
-            bgcolor: "#eff6ff",
-          },
+          "&:hover": { borderColor: colors.primary, bgcolor: colors.tint },
         }}
       >
         <UploadIcon
           sx={{
             fontSize: 36,
-            color: isDragActive ? colors.accent : colors.textMuted,
+            color: isDragActive ? colors.primary : colors.textMuted,
             mb: 1,
           }}
         />
@@ -626,7 +599,6 @@ export default function KycSubmissionPage() {
       </Alert>
     );
   }
-
   if (customerLoading) {
     return (
       <Box
@@ -637,7 +609,7 @@ export default function KycSubmissionPage() {
           minHeight: "100vh",
         }}
       >
-        <CircularProgress />
+        <CircularProgress sx={{ color: colors.primary }} />
       </Box>
     );
   }
@@ -684,7 +656,7 @@ export default function KycSubmissionPage() {
           <Typography variant="body2" color={colors.textMuted}>
             This form has already been submitted and is under review. If you
             believe this is an error, please contact at
-            info@royalgulfshipping.com
+            {brand.supportEmail}
           </Typography>
         </Paper>
       </Box>
@@ -703,8 +675,8 @@ export default function KycSubmissionPage() {
       <Box
         sx={{
           bgcolor: colors.cardBg,
-          borderBottom: `1px solid ${colors.border}`,
-          boxShadow: "0 1px 3px rgba(0,0,0,0.05)",
+          borderBottom: `${brand.headerAccent ? 3 : 1}px solid ${brand.headerAccent ? colors.cta : colors.border}`,
+          boxShadow: "0 1px 3px rgba(0,0,0,0.07)",
         }}
       >
         <Container maxWidth="lg">
@@ -715,12 +687,11 @@ export default function KycSubmissionPage() {
             sx={{ py: 2 }}
           >
             <Stack direction="row" alignItems="center" spacing={2.5}>
-              {/* Logo */}
               <Box
                 component="img"
-                src="/logo.png"
-                alt="Royal Gulf Shipping & Logistics"
-                sx={{ height: 48, objectFit: "contain" }}
+                src={brand.logoUrl}
+                alt={brand.name}
+                sx={{ height: 48, objectFit: "contain", ...brand.logoSx }}
               />
               <Divider orientation="vertical" flexItem />
               <Box>
@@ -746,10 +717,14 @@ export default function KycSubmissionPage() {
             </Stack>
             <Chip
               label="Secure Form"
-              color="success"
               size="small"
               variant="outlined"
-              sx={{ fontWeight: 600, display: { xs: "none", md: "flex" } }}
+              sx={{
+                fontWeight: 600,
+                display: { xs: "none", md: "flex" },
+                color: colors.primary,
+                borderColor: colors.primary,
+              }}
             />
           </Stack>
         </Container>
@@ -762,9 +737,9 @@ export default function KycSubmissionPage() {
             sx={{
               mb: 4,
               borderRadius: 2,
-              bgcolor: "#eaf5f3",
-              color: "#0f4f47",
-              border: "1px solid #b9dcd7",
+              bgcolor: colors.tint,
+              color: colors.tintText,
+              border: `1px solid ${colors.tintBorder}`,
               "& .MuiAlert-icon": { color: colors.primary },
             }}
           >
@@ -815,9 +790,12 @@ export default function KycSubmissionPage() {
                             bgcolor: "#fafbfc",
                             "&:hover": { bgcolor: "#fff" },
                             "&.Mui-focused": { bgcolor: "#fff" },
+                            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                              borderColor: colors.primary,
+                            },
                           },
                           "& .MuiInputLabel-root.Mui-focused": {
-                            color: colors.accent,
+                            color: colors.primary,
                           },
                         }}
                       />
@@ -837,20 +815,12 @@ export default function KycSubmissionPage() {
               >
                 <SectionHeader
                   title="Identification & Registration"
-                  subtitle="Government and trade ID details"
+                  subtitle="Enter at least one of the following"
                 />
                 <Grid container spacing={2.5}>
                   {[
-                    {
-                      name: "emiratesId",
-                      label: "Emirates ID Number",
-                      md: 4,
-                    },
-                    {
-                      name: "passportNumber",
-                      label: "Passport Number",
-                      md: 4,
-                    },
+                    { name: "emiratesId", label: "Emirates ID Number", md: 4 },
+                    { name: "passportNumber", label: "Passport Number", md: 4 },
                     {
                       name: "tradeLicenseNumber",
                       label: "Trade License Number",
@@ -860,7 +830,6 @@ export default function KycSubmissionPage() {
                     <Grid key={field.name} size={{ xs: 12, md: field.md }}>
                       <TextField
                         fullWidth
-                        required
                         label={field.label}
                         name={field.name}
                         value={form[field.name as keyof FormState]}
@@ -872,9 +841,12 @@ export default function KycSubmissionPage() {
                             bgcolor: "#fafbfc",
                             "&:hover": { bgcolor: "#fff" },
                             "&.Mui-focused": { bgcolor: "#fff" },
+                            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                              borderColor: colors.primary,
+                            },
                           },
                           "& .MuiInputLabel-root.Mui-focused": {
-                            color: colors.accent,
+                            color: colors.primary,
                           },
                         }}
                       />
@@ -894,7 +866,7 @@ export default function KycSubmissionPage() {
               >
                 <SectionHeader
                   title="Document Uploads"
-                  subtitle="Clear, colored scans or photos (PDF, JPG, PNG) — drag & drop supported"
+                  subtitle="Upload at least one: Passport or Emirates ID (PDF, JPG, PNG)"
                 />
                 <Grid container spacing={3}>
                   <Grid size={{ xs: 12, md: 6 }}>
@@ -927,7 +899,6 @@ export default function KycSubmissionPage() {
                   title="Digital Signature"
                   subtitle="Draw or generate your official signature"
                 />
-
                 <Box
                   sx={{
                     display: "flex",
@@ -1004,13 +975,11 @@ export default function KycSubmissionPage() {
                       </Button>
                     </Stack>
                   </Box>
-
                   <Divider
                     orientation="vertical"
                     flexItem
                     sx={{ display: { xs: "none", md: "block" } }}
                   />
-
                   <Box
                     sx={{
                       flex: { xs: 1, md: 0.4 },
@@ -1044,7 +1013,7 @@ export default function KycSubmissionPage() {
                         textTransform: "none",
                         fontWeight: 600,
                         bgcolor: colors.primary,
-                        "&:hover": { bgcolor: "#145f55" },
+                        "&:hover": { bgcolor: colors.primaryHover },
                         "&.Mui-disabled": {
                           bgcolor: colors.border,
                           color: colors.textMuted,
@@ -1094,10 +1063,10 @@ export default function KycSubmissionPage() {
                       textTransform: "none",
                       fontSize: "1rem",
                       bgcolor: colors.cta,
-                      boxShadow: "0 4px 14px rgba(224, 123, 42, 0.35)",
+                      boxShadow: `0 4px 14px rgba(${brand.ctaRgb},0.30)`,
                       "&:hover": {
-                        bgcolor: "#c4671f",
-                        boxShadow: "0 6px 20px rgba(224, 123, 42, 0.45)",
+                        bgcolor: colors.ctaHover,
+                        boxShadow: `0 6px 20px rgba(${brand.ctaRgb},0.40)`,
                       },
                       "&.Mui-disabled": {
                         bgcolor: colors.border,
@@ -1115,14 +1084,7 @@ export default function KycSubmissionPage() {
         </Box>
       </Container>
 
-      <Box
-        sx={{
-          bgcolor: colors.primary,
-          color: "white",
-          py: 3,
-          mt: "auto",
-        }}
-      >
+      <Box sx={{ bgcolor: colors.primary, color: "white", py: 3, mt: "auto" }}>
         <Container maxWidth="lg">
           <Stack
             direction={{ xs: "column", md: "row" }}
@@ -1131,8 +1093,8 @@ export default function KycSubmissionPage() {
             spacing={1}
           >
             <Typography variant="caption" sx={{ opacity: 0.7 }}>
-              © {new Date().getFullYear()} Royal Gulf Shipping & Logistics LLC.
-              All rights reserved.
+              © {new Date().getFullYear()} {brand.legalName} All rights
+              reserved.
             </Typography>
             <Typography variant="caption" sx={{ opacity: 0.7 }}>
               This portal is strictly for authorized use. Data is processed
