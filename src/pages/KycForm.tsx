@@ -368,14 +368,6 @@ export default function KycSubmissionPage({
   const hasDocument = Boolean(passportDoc || emiratesDoc);
   const isFormValid = hasIdNumber && hasDocument && hasSignature;
 
-  const hasIdNumber = Boolean(
-    form.emiratesId.trim() ||
-    form.passportNumber.trim() ||
-    form.tradeLicenseNumber.trim(),
-  );
-  const hasDocument = Boolean(passportDoc || emiratesDoc);
-  const isFormValid = hasIdNumber && hasDocument && hasSignature;
-
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -893,7 +885,6 @@ export default function KycSubmissionPage({
                 <SectionHeader
                   title="Identification & Registration"
                   subtitle="Enter at least one of the following"
-                  subtitle="Enter at least one of the following"
                 />
                 <Grid container spacing={2.5}>
                   {[
@@ -944,7 +935,6 @@ export default function KycSubmissionPage({
               >
                 <SectionHeader
                   title="Document Uploads"
-                  subtitle="Upload at least one: Passport or Emirates ID (PDF, JPG, PNG)"
                   subtitle="Upload at least one: Passport or Emirates ID (PDF, JPG, PNG)"
                 />
                 <Grid container spacing={3}>
