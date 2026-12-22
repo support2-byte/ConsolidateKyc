@@ -108,6 +108,7 @@ export default function KycSubmissionPage({
   const [hasSignature, setHasSignature] = useState<boolean>(false);
 
   const [alreadySubmitted, setAlreadySubmitted] = useState<boolean>(false);
+  const [justSubmitted, setJustSubmitted] = useState<boolean>(false);
 
   const resetCanvas = (): void => {
     const canvas = canvasRef.current;
@@ -404,11 +405,8 @@ export default function KycSubmissionPage({
         zohoId!,
         formId!,
       );
-      toast.success("KYC submitted successfully.");
-      setForm(initialForm);
-      setPassportDoc(null);
-      setEmiratesDoc(null);
-      resetCanvas();
+      setJustSubmitted(true);
+      window.scrollTo({ top: 0 });
     } catch (error) {
       console.error("Failed to submit KYC form", error);
       toast.error(
@@ -622,6 +620,78 @@ export default function KycSubmissionPage({
     );
   }
 
+  if (justSubmitted) {
+    const firstName = form.customerName.trim().split(/\s+/)[0];
+    return (
+      <Box
+        sx={{
+          minHeight: "100vh",
+          bgcolor: colors.bg,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          p: 3,
+        }}
+      >
+        <Paper
+          elevation={0}
+          sx={{
+            maxWidth: 520,
+            width: "100%",
+            p: { xs: 3, md: 5 },
+            borderRadius: 3,
+            border: `1px solid ${colors.border}`,
+            bgcolor: colors.cardBg,
+            textAlign: "center",
+          }}
+        >
+          <Box
+            component="img"
+            src={brand.logoUrl}
+            alt={brand.name}
+            sx={{
+              display: "block",
+              mx: "auto",
+              height: 44,
+              objectFit: "contain",
+              mb: 3,
+              ...brand.logoSx,
+            }}
+          />
+          <CheckIcon
+            sx={{
+              display: "block",
+              mx: "auto",
+              fontSize: 52,
+              color: colors.success,
+              mb: 1.5,
+            }}
+          />
+          <Typography
+            variant="h5"
+            fontWeight={800}
+            sx={{ color: colors.primary, mb: 1.5 }}
+          >
+            {firstName ? `Thank you, ${firstName}` : "Thank you"}
+          </Typography>
+          <Typography
+            variant="body1"
+            sx={{ color: colors.textMain, mb: 1.5, lineHeight: 1.6 }}
+          >
+            We have received your KYC submission. Our compliance team will
+            review your details and documents, and we will contact you if
+            anything further is needed.
+          </Typography>
+          <Divider sx={{ my: 3 }} />
+          <Typography variant="caption" sx={{ color: colors.textMuted }}>
+            You may now close this page. For any questions, contact us at{" "}
+            {brand.supportEmail}.
+          </Typography>
+        </Paper>
+      </Box>
+    );
+  }
+
   if (alreadySubmitted) {
     return (
       <Box
@@ -655,8 +725,7 @@ export default function KycSubmissionPage({
           </Typography>
           <Typography variant="body2" color={colors.textMuted}>
             This form has already been submitted and is under review. If you
-            believe this is an error, please contact at
-            {brand.supportEmail}
+            believe this is an error, please contact at {brand.supportEmail}
           </Typography>
         </Paper>
       </Box>
