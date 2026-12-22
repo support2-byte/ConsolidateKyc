@@ -27,6 +27,8 @@ import {
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
 
+import type { PortalCompany } from "../types/company";
+
 const API_URL = import.meta.env.VITE_API_URL;
 
 const TEAL = "#1a7a6e";
@@ -124,6 +126,7 @@ export default function StoragePurchaseForm() {
   const [sizeOptions, setSizeOptions] = useState<SizeOption[]>([]);
   const [sizeKey, setSizeKey] = useState<string>("");
 
+  const [company, setCompany] = useState<PortalCompany | null>(null);
   const [itemDetails, setItemDetails] = useState<ItemDetails | null>(null);
   const [itemLoading, setItemLoading] = useState<boolean>(true);
   const [itemError, setItemError] = useState<string | null>(null);
@@ -150,6 +153,8 @@ export default function StoragePurchaseForm() {
           );
         }
         const data = await res.json();
+
+        setCompany(data.company ?? null);
 
         if (data.alreadySubmitted) {
           setSubmitted(true);
@@ -468,8 +473,8 @@ export default function StoragePurchaseForm() {
             <Stack direction="row" alignItems="center" spacing={2.5}>
               <Box
                 component="img"
-                src="/logo.png"
-                alt="Royal Gulf Shipping & Logistics"
+                src={company?.logoUrl || "/logo.png"}
+                alt={company?.company || "Royal Gulf Shipping & Logistics"}
                 sx={{ height: 48, objectFit: "contain" }}
               />
               <Divider orientation="vertical" flexItem />
@@ -868,8 +873,9 @@ export default function StoragePurchaseForm() {
             spacing={1}
           >
             <Typography variant="caption" sx={{ opacity: 0.7 }}>
-              © {new Date().getFullYear()} Royal Gulf Shipping & Logistics LLC.
-              All rights reserved.
+              © {new Date().getFullYear()}{" "}
+              {company?.company || "Royal Gulf Shipping & Logistics LLC"}. All
+              rights reserved.
             </Typography>
             <Typography variant="caption" sx={{ opacity: 0.7 }}>
               This portal is strictly for authorized use. Data is processed
