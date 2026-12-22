@@ -29,8 +29,7 @@ import {
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
 import AddressPicker from "../components/AddressPicker";
-
-import type { PortalCompany } from "../types/company";
+import type { PortalCompany } from "../types/comapny";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
